@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Santa 🎅</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0b3d2e;color:#fff;margin:0;min-height:100vh;display:flex;justify-content:center;padding:24px}
+  main{background:#fff;color:#222;max-width:520px;width:100%;border-radius:16px;padding:24px;height:fit-content}
+  h1{margin-top:0;color:#b3122b}
+  textarea,input{width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:8px}
+  button{background:#b3122b;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:16px;cursor:pointer;margin-top:12px}
+  button.small{padding:6px 10px;font-size:14px;margin:0}
+  .row{display:flex;gap:8px;align-items:center;margin:8px 0}
+  .row span{flex:0 0 120px;font-weight:600}
+  .reveal{font-size:2em;text-align:center;color:#0b3d2e;margin:16px 0}
+  .err{color:#b3122b}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<main>
+  <div id="setup">
+    <h1>🎄 Secret Santa</h1>
+    <p>Enter one name per line (at least 3). Optionally add exclusions like <code>Anna !Ben</code> (Anna can't draw Ben).</p>
+    <textarea id="names" rows="8" placeholder="Anna&#10;Ben&#10;Cara&#10;Dave"></textarea>
+    <button id="draw">Draw names</button>
+    <p id="err" class="err"></p>
+    <div id="links" class="hide">
+      <p>Send each person <b>only their own</b> link. Don't open them yourself if you want to be surprised!</p>
+      <div id="list"></div>
+    </div>
+  </div>
+  <div id="result" class="hide">
+    <h1>🎁 Hi <span id="giver"></span>!</h1>
+    <p>You are Secret Santa for:</p>
+    <div id="receiver" class="reveal hide"></div>
+    <button id="show">Reveal my match</button>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const dec = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/')))));
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function draw(people, banned){
+  for(let t=0;t<5000;t++){
+    const r = shuffle(people.slice());
+    if(people.every((p,i)=>p!==r[i] && !(banned[p]||[]).includes(r[i]))) return r;
+  }
+  return null;
+}
+
+$('draw').onclick = () => {
+  $('err').textContent = '';
+  const people = [], banned = {};
+  for(const line of $('names').value.split('\n')){
+    const [n, ...ex] = line.split('!').map(s=>s.trim());
+    if(!n) continue;
+    people.push(n);
+    banned[n] = ex.filter(Boolean);
+  }
+  if(new Set(people.map(p=>p.toLowerCase())).size !== people.length) return $('err').textContent='Names must be unique.';
+  if(people.length < 3) return $('err').textContent='Need at least 3 people.';
+  const r = draw(people, banned);
+  if(!r) return $('err').textContent='No valid draw possible with those exclusions.';
+  const base = location.origin + location.pathname;
+  $('list').innerHTML = '';
+  people.forEach((p,i)=>{
+    const url = base + '#' + enc({g:p, r:r[i]});
+    const row = document.createElement('div'); row.className='row';
+    const name = document.createElement('span'); name.textContent = p;
+    const inp = document.createElement('input'); inp.readOnly = true; inp.value = url;
+    const b = document.createElement('button'); b.className='small'; b.textContent='Copy';
+    b.onclick = () => { navigator.clipboard.writeText(url); b.textContent='Copied'; };
+    row.append(name, inp, b); $('list').append(row);
+  });
+  $('links').classList.remove('hide');
+};
+
+function route(){
+  const h = location.hash.slice(1);
+  if(!h) return;
+  try{
+    const d = dec(h);
+    $('giver').textContent = d.g;
+    $('receiver').textContent = d.r;
+    $('setup').classList.add('hide');
+    $('result').classList.remove('hide');
+  }catch(e){}
+}
+$('show').onclick = () => { $('receiver').classList.remove('hide'); $('show').classList.add('hide'); };
+route();
+window.onhashchange = () => location.reload();
+</script>
+</body>
+</html>
