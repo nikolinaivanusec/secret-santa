@@ -1,98 +1,102 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="hr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
 <title>Secret Santa 🎅</title>
 <style>
   body{font-family:system-ui,sans-serif;background:#0b3d2e;color:#fff;margin:0;min-height:100vh;display:flex;justify-content:center;padding:24px}
-  main{background:#fff;color:#222;max-width:520px;width:100%;border-radius:16px;padding:24px;height:fit-content}
+  main{background:#fff;color:#222;max-width:560px;width:100%;border-radius:16px;padding:24px;height:fit-content}
   h1{margin-top:0;color:#b3122b}
-  textarea,input{width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:8px}
+  input{width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:8px}
   button{background:#b3122b;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:16px;cursor:pointer;margin-top:12px}
   button.small{padding:6px 10px;font-size:14px;margin:0}
-  .row{display:flex;gap:8px;align-items:center;margin:8px 0}
-  .row span{flex:0 0 120px;font-weight:600}
+  table{width:100%;border-collapse:collapse;margin:12px 0}
+  td,th{padding:6px;border-bottom:1px solid #eee;text-align:left;font-size:14px}
+  td input{font-size:12px;padding:6px}
   .reveal{font-size:2em;text-align:center;color:#0b3d2e;margin:16px 0}
   .err{color:#b3122b}
+  .muted{color:#888;font-size:13px}
   .hide{display:none}
+  details{margin-top:24px}
 </style>
 </head>
 <body>
 <main>
-  <div id="setup">
+  <div id="home">
     <h1>🎄 Secret Santa</h1>
-    <p>Enter one name per line (at least 3). Optionally add exclusions like <code>Anna !Ben</code> (Anna can't draw Ben).</p>
-    <textarea id="names" rows="8" placeholder="Anna&#10;Ben&#10;Cara&#10;Dave"></textarea>
-    <button id="draw">Draw names</button>
-    <p id="err" class="err"></p>
-    <div id="links" class="hide">
-      <p>Send each person <b>only their own</b> link. Don't open them yourself if you want to be surprised!</p>
-      <div id="list"></div>
-    </div>
+    <p>Otvori svoj osobni link koji si dobio/la od organizatora kako bi saznao/la koga darivaš. 🎁</p>
+    <details>
+      <summary class="muted">Organizer</summary>
+      <input id="pass" type="password" placeholder="Passphrase" autocomplete="off">
+      <button id="unlock">Show pairs</button>
+      <p id="err" class="err"></p>
+    </details>
   </div>
+
+  <div id="admin" class="hide">
+    <h1>🎅 Organizer</h1>
+    <p>Pairs and personal links. Send each person <b>only their own</b> link.</p>
+    <table id="tbl"><thead><tr><th>Giver</th><th>Receiver</th><th>Link</th></tr></thead><tbody></tbody></table>
+  </div>
+
   <div id="result" class="hide">
-    <h1>🎁 Hi <span id="giver"></span>!</h1>
-    <p>You are Secret Santa for:</p>
+    <h1>🎁 Bok <span id="giver"></span>!</h1>
+    <p>Ti si tajni Djed Mraz za:</p>
     <div id="receiver" class="reveal hide"></div>
-    <button id="show">Reveal my match</button>
+    <button id="show">Prikaži</button>
   </div>
 </main>
 <script>
+const BLOB = {"s":"GhAADJVjPUNTbpZschZu2A==","i":"oylIUjnR4SbDNGgr","c":"8ZRutrSitkwiIVa3L+N4u10cl7DGAmq6fSjFdTTSMFWL+vGc+87MSj+PxLVDHQMMbK1iKJmSb71zusgIdnn8WYU8JEQEov9FUxq/89JVsg8c2TJvEYw5yfLEdVD/SOXxDPik7mAic7bGEhsrZD3DDXrspmNBMKEhOIlqg7vItej9jjmED9LT01Z48q0TjvzcbO1jnPfnZHDXg2Sr/f3RZf9c3e37/k29czPvM2+hFt4l0J3S0HmRzVO0gkbqEPda0FvRxEfI+FSOe6rSQ+dlB/HZlqdLDIApuoxnyTJkptx1UwHFKq6fiwH94bnrP0R3pRmQpNA256y5ROmPX8sLQOrJ+5ZU2XKLo6r1KpTQr32+KOaPAKyDfo/x//LIPQmyJ80fANPmeinqnDuR4coEEctzXO/ch+rmeeryxEtEkTt++2eGU/V9bLBsG0JSeDbbgB/LHRMD4bMz8EK0iBVxHGP7vJ61wY+kIe1nPsR+4r2YcOTKeZgRMD/3drzSqe+4LUop+sbCQgFFtJ8B2TpFx6dG6A/earec+HI1D8sQQgmmRLmgqHUUSEk9FjWyz+96YsvICT7YnIt6vZHANrStalotjJaNzJqk2N2AN3obzFrgKJafSy47Pne35RIutI3yW/i5wei1ZQNklBAJ4s9ckziD9QSs6qIBkuenx5wAMRZthvD92ZB1QNUWJ1KqjfdwsLAOiIw/fMucdfLgMAA7JUcf/x0yf1FeXYw8MYEVj0rD3VRTZijH2SS02lyiN5ARiavpkn3lTS/TXKk3nKdcKzboFzhJujEBxFuo4nA5PxnHawVL8KBfTboByupK/GNXZdtqI1RYpYIeJTJxQ9zueKNAEcKd9mFEsVFVIGdSeLa6dzdtuuTsCCX+8rBm4TXiHaenIM6abxxLE4+XO4YLmTRlB+HEGLk/4+EOHkb+B30pfjJRi17V48DqGuN6/D5uT2Q1ymEEddYetOBTRv9jrODWx9JJGULAvbLtfDeP5i6vxIPSIUfHp1sd2cBq8cMK8bQH5DMMfm5nDOouk/cC1Smx7XgC27aSMd/uSU1H20QchHd1CLmjlq7hs1eGcOV7uR+LnCoPM+6GufrEttVrSN2oLp1YzH3puKnMcD8Mq1YpgC/G/hJBo8rO4Um8iVy90OqLlyTsOeSd","n":200000};
 const $ = id => document.getElementById(id);
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const dec = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/')))));
 
-function shuffle(a){for(let i=a.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
-
-function draw(people, banned){
-  for(let t=0;t<5000;t++){
-    const r = shuffle(people.slice());
-    if(people.every((p,i)=>p!==r[i] && !(banned[p]||[]).includes(r[i]))) return r;
-  }
-  return null;
+async function decrypt(pass){
+  const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    {name:'PBKDF2', salt:b64(BLOB.s), iterations:BLOB.n, hash:'SHA-256'},
+    km, {name:'AES-GCM', length:256}, false, ['decrypt']);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64(BLOB.i)}, key, b64(BLOB.c));
+  return JSON.parse(new TextDecoder().decode(pt));
 }
 
-$('draw').onclick = () => {
+$('unlock').onclick = async () => {
   $('err').textContent = '';
-  const people = [], banned = {};
-  for(const line of $('names').value.split('\n')){
-    const [n, ...ex] = line.split('!').map(s=>s.trim());
-    if(!n) continue;
-    people.push(n);
-    banned[n] = ex.filter(Boolean);
-  }
-  if(new Set(people.map(p=>p.toLowerCase())).size !== people.length) return $('err').textContent='Names must be unique.';
-  if(people.length < 3) return $('err').textContent='Need at least 3 people.';
-  const r = draw(people, banned);
-  if(!r) return $('err').textContent='No valid draw possible with those exclusions.';
-  const base = location.origin + location.pathname;
-  $('list').innerHTML = '';
-  people.forEach((p,i)=>{
-    const url = base + '#' + enc({g:p, r:r[i]});
-    const row = document.createElement('div'); row.className='row';
-    const name = document.createElement('span'); name.textContent = p;
-    const inp = document.createElement('input'); inp.readOnly = true; inp.value = url;
-    const b = document.createElement('button'); b.className='small'; b.textContent='Copy';
-    b.onclick = () => { navigator.clipboard.writeText(url); b.textContent='Copied'; };
-    row.append(name, inp, b); $('list').append(row);
-  });
-  $('links').classList.remove('hide');
+  try{
+    const pairs = await decrypt($('pass').value);
+    const base = location.origin + location.pathname;
+    const tb = $('tbl').tBodies[0];
+    for(const p of pairs){
+      const tr = tb.insertRow();
+      tr.insertCell().textContent = p.g;
+      tr.insertCell().textContent = p.r;
+      const url = base + '#' + enc(p);
+      const td = tr.insertCell();
+      const b = document.createElement('button'); b.className = 'small'; b.textContent = 'Copy link';
+      b.onclick = () => { navigator.clipboard.writeText(url); b.textContent = 'Copied'; };
+      td.append(b);
+    }
+    $('home').classList.add('hide');
+    $('admin').classList.remove('hide');
+  }catch(e){ $('err').textContent = 'Wrong passphrase.'; }
 };
 
-function route(){
+(function route(){
   const h = location.hash.slice(1);
   if(!h) return;
   try{
     const d = dec(h);
     $('giver').textContent = d.g;
     $('receiver').textContent = d.r;
-    $('setup').classList.add('hide');
+    $('home').classList.add('hide');
     $('result').classList.remove('hide');
   }catch(e){}
-}
+})();
 $('show').onclick = () => { $('receiver').classList.remove('hide'); $('show').classList.add('hide'); };
-route();
 window.onhashchange = () => location.reload();
 </script>
 </body>
